@@ -1,5 +1,10 @@
 # See docs/devel/tracing.rst for syntax documentation.
 
+# my_periph.c
+my_periph_read(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%08" PRIx32
+my_periph_write(uint64_t offset, uint64_t value) "offset 0x%" PRIx64 " value 0x%08" PRIx64
+my_periph_irq(uint32_t status, uint32_t enable, int level) "status 0x%" PRIx32 " enable 0x%" PRIx32 " level %d"
+
 # allwinner-cpucfg.c
 allwinner_cpucfg_cpu_reset(uint8_t cpu_id, uint32_t reset_addr) "id %u, reset_addr 0x%" PRIx32
 allwinner_cpucfg_read(uint64_t offset, uint64_t data, unsigned size) "offset 0x%" PRIx64 " data 0x%" PRIx64 " size %" PRIu32

@@ -91,12 +91,14 @@ enum {
     VIRT_PLATFORM_BUS,
     VIRT_PCIE_ECAM,
     VIRT_IOMMU_SYS,
+    VIRT_MY_PERIPH,
 };
 
 enum {
     UART0_IRQ = 10,
     RTC_IRQ = 11,
     UART1_IRQ = 12,
+    MY_PERIPH_IRQ = 13,
     VIRTIO_IRQ = 1, /* 1 to 8 */
     VIRTIO_COUNT = 8,
     PCIE_IRQ = 0x20, /* 32 to 35 */

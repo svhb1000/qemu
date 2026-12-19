@@ -46,6 +46,7 @@
 #include "hw/intc/riscv_aplic.h"
 #include "hw/intc/sifive_plic.h"
 #include "hw/misc/sifive_test.h"
+#include "hw/misc/my_periph.h"
 #include "hw/core/platform-bus.h"
 #include "chardev/char.h"
 #include "system/device_tree.h"
@@ -94,6 +95,7 @@ static const MemMapEntry virt_memmap[] = {
     [VIRT_MROM] =         {     0x1000,        0xf000 },
     [VIRT_TEST] =         {   0x100000,        0x1000 },
     [VIRT_RTC] =          {   0x101000,        0x1000 },
+    [VIRT_MY_PERIPH] =    {   0x102000,        0x1000 },
     [VIRT_CLINT] =        {  0x2000000,       0x10000 },
     [VIRT_ACLINT_SSWI] =  {  0x2F00000,        0x4000 },
     [VIRT_PCIE_PIO] =     {  0x3000000,       0x10000 },
@@ -391,6 +393,26 @@ static void create_fdt_virtio(RISCVVirtState *s, uint32_t irq_virtio_phandle)
     }
 }
 
+static void create_fdt_my_periph(RISCVVirtState *s, uint32_t irq_mmio_phandle)
+{
+    MachineState *ms = MACHINE(s);
+    hwaddr base = s->memmap[VIRT_MY_PERIPH].base;
+    hwaddr size = s->memmap[VIRT_MY_PERIPH].size;
+    g_autofree char *name = g_strdup_printf("/soc/my-periph@%" HWADDR_PRIx,
+                                            base);
+
+    qemu_fdt_add_subnode(ms->fdt, name);
+    qemu_fdt_setprop_string(ms->fdt, name, "compatible", "example,my-periph");
+    qemu_fdt_setprop_sized_cells(ms->fdt, name, "reg", 2, base, 2, size);
+    qemu_fdt_setprop_cell(ms->fdt, name, "interrupt-parent", irq_mmio_phandle);
+    if (s->aia_type == VIRT_AIA_TYPE_NONE) {
+        qemu_fdt_setprop_cell(ms->fdt, name, "interrupts", MY_PERIPH_IRQ);
+    } else {
+        /* APLIC: second cell 0x4 = level-triggered, active high */
+        qemu_fdt_setprop_cells(ms->fdt, name, "interrupts", MY_PERIPH_IRQ, 0x4);
+    }
+}
+
 static void create_fdt_uarts(RISCVVirtState *s, uint32_t irq_mmio_phandle)
 {
     g_autofree char *name = NULL;
@@ -518,6 +540,8 @@ static void finalize_fdt(RISCVVirtState *s)
 
     riscv_create_fdt_rtc(MACHINE(s)->fdt, &s->memmap[VIRT_RTC], RTC_IRQ,
                          s->aia_type, irq_mmio_phandle);
+
+    create_fdt_my_periph(s, irq_mmio_phandle);
 }
 
 static void create_fdt(RISCVVirtState *s)
@@ -941,6 +965,9 @@ static void virt_machine_init(MachineState *machine)
 
     sysbus_create_simple("goldfish_rtc", s->memmap[VIRT_RTC].base,
         qdev_get_gpio_in(mmio_irqchip, RTC_IRQ));
+
+    sysbus_create_simple(TYPE_MY_PERIPH, s->memmap[VIRT_MY_PERIPH].base,
+        qdev_get_gpio_in(mmio_irqchip, MY_PERIPH_IRQ));
 
     for (i = 0; i < ARRAY_SIZE(s->flash); i++) {
         /* Map legacy -drive if=pflash to machine properties */

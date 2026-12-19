@@ -219,6 +219,10 @@ config AUX
 config UNIMP
     bool
 
+config MY_PERIPH
+    bool
+    select PTIMER
+
 config LED
     bool
 
