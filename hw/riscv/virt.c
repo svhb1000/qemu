@@ -50,6 +50,7 @@
 #include "hw/core/platform-bus.h"
 #include "chardev/char.h"
 #include "system/device_tree.h"
+#include <libfdt.h>
 #include "system/system.h"
 #include "system/tcg.h"
 #include "system/kvm.h"
@@ -393,6 +394,11 @@ static void create_fdt_virtio(RISCVVirtState *s, uint32_t irq_virtio_phandle)
     }
 }
 
+/*
+ * The my-periph node now comes from a device tree overlay
+ * (my-periph.dtso), applied at run time. Kept here for reference.
+ */
+#if 0
 static void create_fdt_my_periph(RISCVVirtState *s, uint32_t irq_mmio_phandle)
 {
     MachineState *ms = MACHINE(s);
@@ -412,6 +418,7 @@ static void create_fdt_my_periph(RISCVVirtState *s, uint32_t irq_mmio_phandle)
         qemu_fdt_setprop_cells(ms->fdt, name, "interrupts", MY_PERIPH_IRQ, 0x4);
     }
 }
+#endif
 
 static void create_fdt_uarts(RISCVVirtState *s, uint32_t irq_mmio_phandle)
 {
@@ -499,6 +506,32 @@ static void create_fdt_iommu(RISCVVirtState *s, uint16_t bdf)
     s->pci_iommu_bdf = bdf;
 }
 
+/*
+ * Add some labels that can be used by the kernel to find the soc and
+ * mmio_irqchip nodes: useful for device tree overlay support.
+ * An overlay that targets a label needs a phandle on that node, so /soc
+ * gets one. mmio_irqchip is the PLIC or APLIC that the MMIO devices use.
+ */
+static void create_fdt_symbols(RISCVVirtState *s, uint32_t *phandle,
+                               uint32_t irq_mmio_phandle)
+{
+    void *fdt = MACHINE(s)->fdt;
+    char path[128];
+    int offset;
+
+    qemu_fdt_setprop_cell(fdt, "/soc", "phandle", (*phandle)++);
+
+    qemu_fdt_add_subnode(fdt, "/__symbols__");
+    qemu_fdt_setprop_string(fdt, "/__symbols__", "soc", "/soc");
+
+    offset = fdt_node_offset_by_phandle(fdt, irq_mmio_phandle);
+    if (offset < 0 || fdt_get_path(fdt, offset, path, sizeof(path)) < 0) {
+        error_report("cannot find the MMIO interrupt controller node");
+        exit(1);
+    }
+    qemu_fdt_setprop_string(fdt, "/__symbols__", "mmio_irqchip", path);
+}
+
 static void finalize_fdt(RISCVVirtState *s)
 {
     uint32_t phandle = 1, irq_mmio_phandle = 1, msi_pcie_phandle = 1;
@@ -541,7 +574,10 @@ static void finalize_fdt(RISCVVirtState *s)
     riscv_create_fdt_rtc(MACHINE(s)->fdt, &s->memmap[VIRT_RTC], RTC_IRQ,
                          s->aia_type, irq_mmio_phandle);
 
-    create_fdt_my_periph(s, irq_mmio_phandle);
+    /* The my-periph node now comes from a device tree overlay. */
+    /* create_fdt_my_periph(s, irq_mmio_phandle); */
+
+    create_fdt_symbols(s, &phandle, irq_mmio_phandle);
 }
 
 static void create_fdt(RISCVVirtState *s)
